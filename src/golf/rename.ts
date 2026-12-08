@@ -59,31 +59,37 @@ function extraName(n: Child): string | undefined {
   const t = trimStart(n.children, "rename-add");
   if (t === undefined) return undefined;
   if (t[0].type === "Control" && t[0].value === "\\char") {
-    // eslint-disable-next-line radix -- relying on behavior of 0x being hexadecimal
-    const int = parseInt(
-      t
-        .slice(1)
-        .filter((n): n is Other => {
-          if (n.type !== "Other")
-            golfWarning(`That's not a digit after \\char...`);
-          return n.type === "Other";
-        })
-        .map((x) => x.value)
-        .join(""),
-    );
-    return String.fromCharCode(int);
+    return parseChar(t.slice(1));
   } else if (t.length === 1 && t[0].type === "Other") {
     return t[0].value;
   }
 }
 
+function parseChar(afterChar: Child[]) {
+  // eslint-disable-next-line radix -- relying on behavior of 0x being hexadecimal
+  const int = parseInt(
+    afterChar
+      .filter((n): n is Other => {
+        if (n.type !== "Other")
+          golfWarning(`That's not a digit after \\char...`);
+        return n.type === "Other";
+      })
+      .map((x) => x.value)
+      .join(""),
+  );
+  return String.fromCharCode(int);
+}
+
 export function renamePair(n: Child): [string, string] | undefined {
   if (n.type !== "Usegolf") return undefined;
-  const t = trimStart(n.children, "rename");
+  let t = trimStart(n.children, "rename");
   if (t === undefined || t.length === 0) return undefined;
+  if (t.length >= 2 && t[1].type === "Control" && t[1].value === "\\char") {
+    t = [t[0], control(parseChar(t.slice(2)))];
+  }
   if (t.length !== 2)
     golfError(
-      `Expected exactly two identifiers after 'rename' but got ${t.length}`,
+      `Expected exactly two identifiers after 'rename' but got ${t.length}: ${JSON.stringify(t)}`,
     );
   if (t[1].type === "Other") t[1] = control(t[1].value);
   const bad = t.filter((c) => c.type !== "Control");
